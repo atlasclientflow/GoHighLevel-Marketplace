@@ -1,0 +1,302 @@
+Prompt: Build a GoHighLevel ↔ Wafeq Marketplace App Integration (Node.js backend)
+I want you to act as a solutions architect and senior full‑stack engineer and help me design and build a production‑grade integration between GoHighLevel and Wafeq as a GoHighLevel Marketplace App.
+
+I will host the backend on a platform like Replit or Lovable (Node.js environment).
+
+1) Context
+I have a GoHighLevel Agency account running on a white‑label domain:
+https://app.beatapp.io
+
+I want to create an official GoHighLevel Marketplace App that connects each sub‑account (location) to the client’s Wafeq accounting account.
+
+Main initial use case:
+When a GoHighLevel Opportunity moves to a “Closed Won” stage, automatically create an Invoice in Wafeq for that contact, using the deal value and contact details.
+
+Later I may extend this to sync contacts, products, payments, etc.
+
+Use the latest GoHighLevel API v2 and Marketplace docs and the Wafeq Public API (for invoices and customers).
+
+2) Functional Requirements
+Design the solution so that:
+
+Each GoHighLevel sub‑account can install the app from the Marketplace.
+
+On install:
+
+Perform OAuth 2.0 with GoHighLevel to obtain an access token and refresh token scoped to that location (sub‑account).
+
+Perform External Authentication with Wafeq in one of two ways (you can assume option 1 as default):
+
+The user manually enters a Wafeq API Key and (if needed) an organizationId.
+
+Or, if Wafeq supports OAuth, use OAuth 2.0 to connect the Wafeq account.
+
+Persist a mapping between:
+
+ghl_location_id
+
+GoHighLevel tokens (access + refresh)
+
+Wafeq credentials (API key and/or tokens + organizationId).
+
+Receive webhooks from GoHighLevel when an Opportunity is updated / pipeline stage changes.
+
+When an Opportunity becomes Closed Won:
+
+Fetch the Opportunity details from the GoHighLevel API (amount, name, etc.).
+​
+
+Fetch the associated Contact from the GoHighLevel API (name, email, phone).
+​
+
+Call Wafeq API to create an Invoice, using:
+
+Customer info from the Contact.
+
+Line items derived from the Opportunity (e.g. one line item with the deal value).
+
+Currency (for example “SAR”) and an invoice date (today).
+
+Optionally write back the Wafeq invoice ID or URL into a Custom Field on the Opportunity in GoHighLevel.
+
+The integration must be multi‑tenant and safe: each sub‑account has its own tokens and Wafeq credentials.
+
+3) Technical Requirements
+I want you to:
+
+3.1 Architecture (high‑level)
+Describe a clear architecture that includes:
+
+A GoHighLevel Marketplace App (configured in their Developer Portal) with:
+
+OAuth configuration (Client ID, Client Secret, Redirect URL).
+
+External Authentication configuration to capture Wafeq credentials.
+​
+
+Webhook configuration to send Opportunity events to my backend.
+​
+
+A backend built in Node.js + Express (good fit for Replit/Lovable) that acts as the integration layer between GoHighLevel and Wafeq.
+
+A simple database layer (assume Postgres or MySQL, but you can abstract it) with at least:
+
+connections table:
+
+id
+
+ghl_location_id
+
+ghl_access_token
+
+ghl_refresh_token
+
+wafeq_api_key (or OAuth tokens)
+
+wafeq_org_id
+
+timestamps
+
+A clear data flow:
+
+Install App → GoHighLevel OAuth → store tokens.
+
+Configure Wafeq (External Auth) → store Wafeq API key/org.
+
+Opportunity Closed Won → Webhook → backend → create invoice in Wafeq → (optional) update Opportunity with invoice info.
+
+3.2 API Endpoints (list and explain)
+Identify the key APIs to use:
+
+GoHighLevel / LeadConnector (API v2):
+
+OAuth token endpoint (exchange code for tokens).
+
+Get Contact endpoint (e.g. GET /contacts/{id}).
+​
+
+Get Opportunity endpoint (e.g. GET /opportunities/{id}).
+​
+
+Webhooks behavior: how the Opportunity update payload looks and which fields contain locationId, contactId, status, etc.
+
+Wafeq Public API:
+​
+
+Create Invoice endpoint (e.g. POST /v1/invoices).
+​
+
+Any required fields for invoice creation: customer data, line items, totals, currency, dates.
+
+Give example URLs and important request/response fields for each.
+
+4) Backend Implementation (Node.js + Express)
+I want you to generate real code (MVP) that I can paste into a Replit/Lovable Node.js project and run with minimal edits.
+
+Use environment variables for secrets:
+GHL_CLIENT_ID, GHL_CLIENT_SECRET, GHL_REDIRECT_URI, WAFEQ_BASE_URL, etc.
+
+Implement at least the following:
+
+4.1 Server setup
+A basic Express server with JSON body parsing.
+
+A simple in‑memory “DB” abstraction (or pseudo functions) for now:
+
+getConnectionByLocationId(locationId)
+
+saveOrUpdateConnection(data)
+
+(You can show them as placeholders that I can later replace with a real ORM.)
+
+4.2 Endpoint: /ghl/oauth/callback
+HTTP GET.
+
+Accepts query parameters from GoHighLevel OAuth redirect:
+
+code
+
+locationId (if available; if not, explain an alternative way to map).
+
+Exchanges the code with the GoHighLevel OAuth token endpoint to obtain:
+
+access_token
+
+refresh_token
+
+Stores tokens in the DB mapped to ghl_location_id.
+
+Returns a simple HTML/text response like “GoHighLevel connected successfully”.
+
+4.3 Endpoint: /wafeq/external-auth
+HTTP POST.
+
+This is the endpoint that will be called by GoHighLevel’s External Authentication feature.
+​
+
+Expect a JSON payload that includes:
+
+locationId
+
+wafeqApiKey
+
+wafeqOrgId (or similar fields depending on External Auth config).
+
+Store these Wafeq credentials in the DB for that ghl_location_id.
+
+Respond with { success: true } on success.
+
+4.4 Endpoint: /ghl/webhook
+HTTP POST.
+
+This will be configured as the Webhook URL in the GoHighLevel Marketplace app for Opportunity updated / stage changed events.
+
+It should:
+
+Accept the JSON event payload.
+
+Immediately return a 200 response { received: true } to acknowledge.
+
+Check if the Opportunity status/stage indicates a Closed Won state (you can assume values like "won" or "Closed Won" and make this easy to adjust).
+
+If not Closed Won → do nothing.
+
+If Closed Won:
+
+Find the connection record for the locationId from the event.
+
+Use GoHighLevel API to:
+
+Fetch the Opportunity details by opportunityId.
+​
+
+Fetch the Contact details by contactId from the opportunity.
+​
+
+Call createInvoiceInWafeq(connection, contact, opportunity).
+
+4.5 Function: createInvoiceInWafeq(connection, contact, opportunity)
+Use Wafeq API to create an invoice:
+
+Build an invoice JSON payload using:
+
+organization_id from connection.wafeqOrgId if required.
+
+Customer:
+
+Name from contact first + last name.
+
+Email from contact.
+
+Phone from contact.
+
+Invoice details:
+
+invoice_date: today’s date (ISO yyyy‑mm‑dd).
+
+due_date: same as invoice_date or some offset.
+
+currency: e.g. "SAR".
+
+line_items: single item using the Opportunity name and value.
+
+Use the Wafeq API key (e.g. Bearer token in Authorization header).
+
+Log the created invoice ID.
+
+(Optionally) include pseudo‑code for updating the Opportunity in GHL with that invoice ID in a custom field.
+
+Please include proper error handling (try/catch, logging of err.response?.data || err.message).
+
+5) Token Refresh and Extensibility
+Show where and how you would implement refresh token logic for GoHighLevel:
+
+A helper function that detects expired tokens and uses the refresh_token to get a new access_token.
+
+You can add this as pseudo‑code or a separate function.
+
+Briefly describe how this architecture can be extended to:
+
+Sync multiple invoices.
+
+Sync contacts periodically.
+
+Add support for product catalogs.
+
+6) White‑label Detail
+Assume the user interface is accessed via https://app.beatapp.io, but the API base URLs are the standard HighLevel/LeadConnector URLs as per their API docs.
+
+Make sure the code and examples use the correct API base URLs, not the white‑label domain.
+
+Output format
+I want your final answer to include:
+
+A short high‑level architecture description (bullets).
+
+A textual sequence flow for:
+
+App install & connection.
+
+Opportunity Closed Won → Invoice in Wafeq.
+
+One or more complete Node.js (Express) code files that I can paste into a Replit project:
+
+Server setup
+
+The three endpoints
+
+The Wafeq invoice function
+
+Simple in‑memory DB placeholders
+
+Environment variable usage
+
+Make the code clean, well structured, and commented (comments in English).
+
+##gohighlevel##
+https://marketplace.gohighlevel.com/docs/ghl/payments/integrations
+
+##wafeq##
+https://developer.wafeq.com/reference/authorization
+https://developer.wafeq.com/reference/get-your-api-key
+https://www.postman.com/wafeq-engineering/wafeq-documentation/documentation/jjzq9c8/wafeq-public-api
