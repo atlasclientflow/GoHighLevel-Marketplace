@@ -1,38 +1,69 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  connections,
+  logs,
+  type Connection,
+  type InsertConnection,
+  type UpdateConnectionRequest,
+  type InsertLogSchema
+} from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Connection CRUD
+  getConnection(locationId: string): Promise<Connection | undefined>;
+  createConnection(connection: InsertConnection): Promise<Connection>;
+  updateConnection(locationId: string, updates: UpdateConnectionRequest): Promise<Connection>;
+  deleteConnection(locationId: string): Promise<void>;
+  
+  // Logging
+  logAction(log: typeof logs.$inferInsert): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getConnection(locationId: string): Promise<Connection | undefined> {
+    const [connection] = await db
+      .select()
+      .from(connections)
+      .where(eq(connections.ghlLocationId, locationId));
+    return connection;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async createConnection(connection: InsertConnection): Promise<Connection> {
+    const [newConnection] = await db
+      .insert(connections)
+      .values(connection)
+      .onConflictDoUpdate({
+        target: connections.ghlLocationId,
+        set: connection, // Upsert if exists
+      })
+      .returning();
+    return newConnection;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async updateConnection(locationId: string, updates: UpdateConnectionRequest): Promise<Connection> {
+    const [updated] = await db
+      .update(connections)
+      .set(updates)
+      .where(eq(connections.ghlLocationId, locationId))
+      .returning();
+      
+    if (!updated) {
+        throw new Error(`Connection not found for location ${locationId}`);
+    }
+    return updated;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async deleteConnection(locationId: string): Promise<void> {
+    await db
+      .delete(connections)
+      .where(eq(connections.ghlLocationId, locationId));
+  }
+  
+  async logAction(log: typeof logs.$inferInsert): Promise<void> {
+      await db.insert(logs).values(log);
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
