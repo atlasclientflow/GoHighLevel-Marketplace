@@ -10,7 +10,6 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col font-sans">
       <Header />
-      
       <main className="flex-1 pt-16">
         {/* Hero Section */}
         <section className="relative py-20 md:py-32 overflow-hidden">
@@ -71,7 +70,7 @@ export default function Home() {
                        {/* GHL Logo Placeholder - using BeatApp logo */}
                        <img src={beatLogo} alt="BeatApp Logo" className="w-full h-auto object-contain" />
                     </div>
-                    <span className="font-medium text-slate-600">CRM Data</span>
+                    <span className="font-medium text-slate-600">beat app</span>
                   </div>
 
                   <div className="flex flex-col items-center gap-2">
@@ -201,7 +200,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-
       <Footer />
     </div>
   );
