@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, CheckCircle2, RefreshCw, ShieldCheck, Zap } from "lucide-react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
+import beatLogo from "@assets/beat_logo_1771100463204.png";
 
 export default function Home() {
   return (
@@ -66,9 +67,9 @@ export default function Home() {
                 {/* Integration Visual */}
                 <div className="relative z-10 flex items-center gap-8 md:gap-16">
                   <div className="flex flex-col items-center gap-4">
-                    <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-white shadow-lg flex items-center justify-center border border-border">
-                       {/* GHL Logo Placeholder - using text as per instructions if no image */}
-                       <span className="font-bold text-2xl text-slate-700">GHL</span>
+                    <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-white shadow-lg flex items-center justify-center border border-border p-4">
+                       {/* GHL Logo Placeholder - using BeatApp logo */}
+                       <img src={beatLogo} alt="BeatApp Logo" className="w-full h-auto object-contain" />
                     </div>
                     <span className="font-medium text-slate-600">CRM Data</span>
                   </div>
